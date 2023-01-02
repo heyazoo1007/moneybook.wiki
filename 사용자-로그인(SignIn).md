@@ -2,7 +2,7 @@
 JWT를 이용한 사용자 로그인 
 </br>
 
-### ✔️ Token 
+### ✔️ JwtTokenProvider 
 * JWT 토큰 생성
 * 토큰 복호화 및 정보 추출
 * 토큰 유효성 검증의 기능이 구현 된 클래스 
@@ -152,7 +152,7 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
 </details>
 
 ---
-
+### ✔️ SecurityConfig
 ### 💻 code
 <details>
 <summary>/common/config/security/SecurityConfig.java</summary>
@@ -197,6 +197,40 @@ public class SecurityConfig {
 
 ---
 
+</pre></code>
+</details>
+
+### ✔️ CustomuserDetailsService
+### 💻 code
+<details>
+<summary>/common/config/security/CustomuserDetailsService.java</summary>
+<pre><code>
+@Service
+@RequiredArgsConstructor
+public class CustomUserDetailsService implements UserDetailsService {
+
+    private final MemberRepository memberRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    @Override
+    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        return memberRepository.findByEmail(username)
+                .map(member -> createUserDetails(member))
+                .orElseThrow(() -> new UsernameNotFoundException("해당하는 회원을 찾을 수 없습니다."));
+    }
+
+    // 해당하는 Member 의 데이터가 존재한다면 User 객체로 만들어서 리턴
+    private UserDetails createUserDetails(Member member) {
+        return new SecurityUser(member);
+    }
+}
+}
+</pre></code>
+</details>
+
+---
+
+### ✔️ SecurityUser
 ### 💻 code
 <details>
 <summary>/common/config/security/SecurityUser.java</summary>
@@ -212,5 +246,67 @@ public class SecurityUser extends User {
         this.member = member;
     }
 }
+
+---
+
+### ✔️ AuthController
+### 💻 code
+<details>
+<summary>/controller/auth/AuthController.java</summary>
+<pre><code>
+    @PostMapping("/signin") // endpoint에는 소문자만 사용가능
+    public ApiResponse<TokenResponseDto> signIn(@Valid @RequestBody MemberLoginRequestDto request) {
+        TokenResponseDto response = authService.signIn(request.getEmail(), request.getPassword());
+        return ApiResponse.success(response);
+    }
 </pre></code>
 </details>
+
+---
+
+### ✔️ AuthService
+### 💻 code
+<details>
+<summary>/controller/auth/AuthService.java</summary>
+<pre><code>
+@Transactional
+    public TokenResponseDto signIn(String email, String password) {
+
+        // 1. Login id/pw를 기반으로 Authentication 객체 생성
+        // 이때 authentication 는 인증 여부를 확인하는 authenticated 값이 false
+        UsernamePasswordAuthenticationToken authenticationToken =
+                new UsernamePasswordAuthenticationToken(email, password);
+
+         // 2. 실제 검증 (사용자 비밀번호 체크)이 이뤄지는 부분
+         // authenticate 메서드가 실행될 때 CustomUserDetailsService 에서 만든
+         // loadUserByUsername 메서드가 실행
+        Authentication authentication =
+                authenticationManagerBuilder.getObject().authenticate(authenticationToken);
+
+        TokenResponseDto tokenResponseDto = jwtTokenProvider.generateToken(authentication);
+
+        return tokenResponseDto;
+    }
+</pre></code>
+</details>
+
+---
+
+### ✔️ TokenResponseDto
+### 💻 code
+<details>
+<summary>/common/config/security/dto/TokenResponseDto.java</summary>
+<pre><code>
+@Builder
+@Data
+@AllArgsConstructor
+public class TokenResponseDto { // 클라이언트에 토큰을 보내기 위한 DTO
+
+    private String grantType; // JWT에 대한 인증 타입으로, 여기서는 Bearer 사용
+    private String accessToken;
+    private String refreshToken;
+}
+</pre></code>
+</details>
+
+
