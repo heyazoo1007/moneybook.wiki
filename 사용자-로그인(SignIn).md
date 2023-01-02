@@ -267,7 +267,7 @@ public class SecurityUser extends User {
 ### ✔️ AuthService
 ### 💻 code
 <details>
-<summary>/controller/auth/AuthService.java</summary>
+<summary>/service/auth/AuthService.java</summary>
 <pre><code>
 @Transactional
     public TokenResponseDto signIn(String email, String password) {
